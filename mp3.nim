@@ -32,7 +32,7 @@ template loop_path(caminho:string,codigo: untyped) {.dirty.}=
 
 #json
 if not fileExists("mp3.json"):
-  writeFile(getCurrentDir()/"mp3.json",$(%*{"categorias":[], "path":"","historico":[]}))
+  writeFile(getCurrentDir()/"mp3.json",$(%*{"categorias":[], "aleatorio":true,"path":"","historico":[]}))
 let 
   json_info: JsonNode = parseJson(readFile("mp3.json"))
   path: string = getStr(json_info["path"])
