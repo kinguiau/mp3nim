@@ -1,13 +1,11 @@
 import random,tables,strformat,strutils,os,json,terminal
 import sdl2,sdl2/mixer
 import log
-#when defined(windows):
-#  import winlean
 
 
 #iniciar
 randomize()
-let logs = "mp3_logs"
+let logs = "data/mp3_logs"
 discard log_arq(logs)
 if sdl2.init(INIT_AUDIO) != SdlSuccess:
   echo "Falha ao iniciar SDL: " & $getError()
@@ -33,19 +31,16 @@ template loop_path(caminho:string,codigo: untyped) {.dirty.}=
 
 
 #json
-if not fileExists("mp3.json"):
-  writeFile(getCurrentDir()/"mp3.json",$(%*{"categorias":[],"aleatorio":true, "path":"","historico":[]}))
+if not fileExists(getCurrentDir()/"data/mp3.json"):
+  writeFile(getCurrentDir()/"data/mp3.json",$(%*{"categorias":[],"aleatorio":true, "path":"","historico":[]}))
 let
-  json_info: JsonNode = parseJson(readFile("mp3.json"))
+  json_info: JsonNode = parseJson(readFile(getCurrentDir()/"data/mp3.json"))
   path: string = getStr(json_info["path"])
 
 var
-  historico: seq[string] = newSeq[string]()# isso aqui vai ter que mudar, o historico vai continuar na RAM quando eu alterar o arquivo
   aleatorio: bool = getBool(json_info["aleatorio"])
   categorias: Table[string,seq[string]] = initTable[string, seq[string]]()
 
-for i in 0..<(json_info["historico"].len()):
-  historico.add(getStr(json_info["historico"][i]))
 
 for i in json_info["categorias"]:
   categorias[i.getStr()] = newSeq[string]()
@@ -103,11 +98,6 @@ styledEcho fgGreen, """
 
 
 # chamadas
-var
-  id: int = historico.len() - 1
-  passadas: int = 0
-  no_limite: bool = false
-
 
 proc musica_comandos(musica:string)
 
@@ -147,35 +137,30 @@ proc listar()=
     for j in categorias[i]:
       echo "--" & j
 
+var
+  id: int = json_info["historico"].len() - 1
+  passadas: int = 0
+  no_limite: bool = false
+      
 proc passar()=
   if passadas <= 0:
     echo "limite"
     discard haltMusic()
   else:
-    if historico.len()<json_info["historico"].len():
-      for i in (historico.len())..<(json_info["historico"].len()):
-        historico.add(getStr(json_info["historico"][i]))
-      id = historico.len() - 1
     discard haltMusic()
     passadas -= 1
 
     echo fmt"{id},{passadas}"
 
-    let cancao: string = historico[(id - passadas)]
+    let cancao: string = getStr(json_info["historico"][(id - passadas)])
 
     echo "333"
     discard add_event(logs,fmt"passar, música atual: {lastPathPart(cancao)}")
     toque(cancao,false)
 
 proc voltar()=
-  if historico.len()<json_info["historico"].len():
-    for i in historico.len()..<(json_info["historico"].len()):
-      historico.add(getStr(json_info["historico"][i]))
-    id = historico.len() - 1
-
-  if (id - passadas) > 0:
-    passadas += 1
-  echo fmt"{id},{passadas}"
+  id = json_info["historico"].len() - 1
+  echo passadas
 
   echo "222"
   if (id - passadas) >= 0:
@@ -186,10 +171,16 @@ proc voltar()=
       if (id - passadas) == 0:
         no_limite = true
 
-      let cancao: string = historico[(id - passadas)]
+      if (id - passadas) > 0:
+        passadas += 1
+      let cancao: string = getStr(json_info["historico"][(id - passadas)])
 
       discard add_event(logs,fmt"voltar, música atual: {lastPathPart(cancao)}")
 
+      echo fmt"{id},{passadas}"
+      
+      
+      
       discard haltMusic()
       toque(cancao,false)
 
@@ -298,6 +289,8 @@ while true:
     aumentar_volume()
   elif texto == "diminuir":
     diminuir_volume()
+  elif texto == "voltar":
+    voltar()
   elif texto == "sair":
     discard add_event(logs,"sair")
     closeAudio()
